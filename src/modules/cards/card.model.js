@@ -10,6 +10,9 @@ const cardSchema = new mongoose.Schema(
     trader: { type: String, required: true, trim: true, maxlength: 120 },
     isPrepaid: { type: Boolean, default: false },
     notes: { type: String, default: "", trim: true, maxlength: 1000 },
+    isArchived: { type: Boolean, default: false, index: true },
+    archivedAt: { type: Date, default: null },
+    missingSince: { type: Date, default: null },
   },
   { timestamps: true, versionKey: false }
 );

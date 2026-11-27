@@ -10,7 +10,11 @@ function parseCardId(value) {
 }
 
 export async function getCards(_req, res) {
-  return res.json(await cardService.listCards());
+  return res.json(
+    await cardService.listCards({
+      includeArchived: _req.query.includeArchived === "true",
+    })
+  );
 }
 
 export async function postCard(req, res) {
@@ -27,4 +31,12 @@ export async function putCard(req, res) {
 
 export async function removeCard(req, res) {
   return res.json(await cardService.deleteCard(parseCardId(req.params.id)));
+}
+
+export async function restoreCard(req, res) {
+  return res.json(await cardService.restoreCard(parseCardId(req.params.id)));
+}
+
+export async function reconcileCards(req, res) {
+  return res.json(await cardService.reconcileCards(req.body));
 }
