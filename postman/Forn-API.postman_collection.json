@@ -1,0 +1,289 @@
+{
+  "info": {
+    "_postman_id": "dddc9380-10e6-4e84-b03c-2c2d5a89d274",
+    "name": "Forn Bakery API",
+    "description": "اختبارات REST API لمخبز فتحي القسطاوي. شغّل بالترتيب؛ إنشاء البطاقة يحفظ cardId، وطلبات الصرف تحفظ أرقام الإيصالات تلقائياً.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000", "type": "string" },
+    { "key": "cardId", "value": "", "type": "string" },
+    { "key": "receiptId", "value": "", "type": "string" },
+    { "key": "batchReceiptId", "value": "", "type": "string" },
+    { "key": "batchReceiptId2", "value": "", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "01 - Check API",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/health"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('API and MongoDB are connected', function () {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(pm.response.json().status).to.eql('ok');",
+              "  pm.expect(pm.response.json().database).to.eql('connected');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 - Create card",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"بطاقة اختبار Postman\",\n  \"group\": \"عائلة الاختبار\",\n  \"station\": \"الموقف التجريبي\",\n  \"loafCount\": 10,\n  \"trader\": \"تاجر الاختبار\",\n  \"isPrepaid\": false,\n  \"notes\": \"بيانات تجريبية من Postman\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/cards"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Card was created and cardId saved', function () {",
+              "  pm.response.to.have.status(201);",
+              "  const card = pm.response.json();",
+              "  pm.expect(card.id).to.be.a('number');",
+              "  pm.expect(card.name).to.eql('بطاقة اختبار Postman');",
+              "  pm.collectionVariables.set('cardId', String(card.id));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 - List cards",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/cards"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Cards list returned', function () {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(pm.response.json()).to.be.an('array');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 - Update card",
+      "request": {
+        "method": "PUT",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"بطاقة اختبار Postman بعد التعديل\",\n  \"group\": \"عائلة الاختبار\",\n  \"station\": \"الموقف التجريبي\",\n  \"loafCount\": 15,\n  \"trader\": \"تاجر الاختبار\",\n  \"isPrepaid\": true,\n  \"notes\": \"تم التعديل من Postman\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/cards/{{cardId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Card was updated', function () {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(pm.response.json().loafCount).to.eql(15);",
+              "  pm.expect(pm.response.json().isPrepaid).to.eql(true);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 - List disbursements",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/disbursements"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Disbursements list returned', function () {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(pm.response.json()).to.be.an('array');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 - Create single disbursement",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"cardId\": {{cardId}},\n  \"cardName\": \"بطاقة اختبار Postman بعد التعديل\",\n  \"trader\": \"تاجر الاختبار\",\n  \"amount\": 15,\n  \"dateTime\": \"{{$isoTimestamp}}\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/disbursements"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Single disbursement created and receiptId saved', function () {",
+              "  pm.response.to.have.status(201);",
+              "  const receipt = pm.response.json();",
+              "  pm.expect(receipt.receiptId).to.be.a('number');",
+              "  pm.collectionVariables.set('receiptId', String(receipt.receiptId));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 - Create batch disbursements",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "[\n  {\n    \"cardId\": {{cardId}},\n    \"cardName\": \"بطاقة اختبار Postman بعد التعديل\",\n    \"trader\": \"تاجر الاختبار - صرف جماعي\",\n    \"amount\": 15,\n    \"dateTime\": \"{{$isoTimestamp}}\"\n  },\n  {\n    \"cardId\": {{cardId}},\n    \"cardName\": \"بطاقة اختبار Postman بعد التعديل\",\n    \"trader\": \"تاجر الاختبار - صرف جماعي\",\n    \"amount\": 5,\n    \"dateTime\": \"{{$isoTimestamp}}\"\n  }\n]",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/disbursements/batch"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Batch disbursements created and first receiptId saved', function () {",
+              "  pm.response.to.have.status(201);",
+              "  const receipts = pm.response.json();",
+              "  pm.expect(receipts).to.be.an('array').with.lengthOf(2);",
+              "  pm.collectionVariables.set('batchReceiptId', String(receipts[0].receiptId));",
+              "  pm.collectionVariables.set('batchReceiptId2', String(receipts[1].receiptId));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "08 - Delete single receipt",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": "{{baseUrl}}/api/disbursements/{{receiptId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Single receipt was deleted', function () {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(pm.response.json().deleted).to.eql(true);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "09 - Delete first batch receipt",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": "{{baseUrl}}/api/disbursements/{{batchReceiptId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Batch receipt was deleted', function () {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(pm.response.json().deleted).to.eql(true);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "10 - Delete second batch receipt",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": "{{baseUrl}}/api/disbursements/{{batchReceiptId2}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Second batch receipt was deleted', function () {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(pm.response.json().deleted).to.eql(true);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "11 - Delete test card (run last)",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": "{{baseUrl}}/api/cards/{{cardId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Test card was deleted', function () {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(pm.response.json().deleted).to.eql(true);",
+              "});"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
