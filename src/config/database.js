@@ -1,5 +1,7 @@
 import mongoose from "mongoose";
 
+let connectionPromise;
+
 export async function connectDatabase(uri) {
   if (!uri) {
     throw new Error(
@@ -7,10 +9,22 @@ export async function connectDatabase(uri) {
     );
   }
 
-  await mongoose.connect(uri, { serverSelectionTimeoutMS: 10000 });
-  return mongoose.connection;
+  if (mongoose.connection.readyState === 1) return mongoose.connection;
+
+  if (!connectionPromise) {
+    connectionPromise = mongoose
+      .connect(uri, { serverSelectionTimeoutMS: 10000 })
+      .then(() => mongoose.connection)
+      .catch((error) => {
+        connectionPromise = undefined;
+        throw error;
+      });
+  }
+
+  return connectionPromise;
 }
 
 export async function disconnectDatabase() {
   await mongoose.disconnect();
+  connectionPromise = undefined;
 }
