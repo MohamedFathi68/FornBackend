@@ -31,7 +31,151 @@ backend/
 3. نفّذ `npm install` ثم `npm start` للتشغيل، أو `npm run dev` للتطوير.
 4. افحص الاتصال على `GET http://localhost:3000/api/health`، ثم استخدم `npm run seed` لإضافة سجلات اختبار دائمة (اختياري ويمكن تشغيله أكثر من مرة دون تكرارها).
 
+لترقية قاعدة تحتوي بطاقات قديمة إلى الحقول والشجرة الشهرية الجديدة نفذ:
+
+```bash
+npm run migrate:ration-card
+```
+
+التشغيل آمن ويُعاد تشغيله بأمان؛ لا يحذف بيانات البطاقة أو سجل الصرف الحالي،
+ويضيف الحقول المفقودة ويعالج سجلات الصرف القديمة في الجداول الشهرية.
+
 لا ترفع ملف `.env` إلى Git. إذا كانت الواجهة على عنوان مختلف، ضع عنوانها في `CORS_ORIGIN`، ويمكن إدراج أكثر من عنوان مفصولاً بفواصل. تعمل قاعدة البيانات كخدمة Windows وتحفظ بياناتها على القرص؛ إيقاف خدمة MongoDB لا يحذف البيانات.
+
+## إعداد الواجهة الأمامية (Front-end)
+
+اجعل رابط الخادم متغيراً بيئيًا في مشروع الفرونت ولا تكتب عنوان الخادم داخل كل صفحة.
+في React/Vite استخدم:
+
+```env
+VITE_API_BASE_URL=http://127.0.0.1:3000
+```
+
+مثال إعداد Axios:
+
+```js
+import axios from "axios";
+
+export const api = axios.create({
+  baseURL: import.meta.env.VITE_API_BASE_URL,
+  headers: {
+    "Content-Type": "application/json",
+  },
+});
+```
+
+مثال React أو JavaScript بدون Axios:
+
+```js
+const API_BASE_URL =
+  import.meta.env?.VITE_API_BASE_URL || "http://127.0.0.1:3000";
+
+const response = await fetch(`${API_BASE_URL}/api/cards`);
+const cards = await response.json();
+```
+
+إذا كان مشروع الفرونت يعمل مع خادم تطوير على عنوان آخر، أضفه في ملف `.env`
+للخادم الخلفي:
+
+```env
+CORS_ORIGIN=http://localhost:5173,http://127.0.0.1:5173
+```
+
+للواجهة المنشورة على دومين محدد استخدم:
+
+```env
+CORS_ORIGIN=https://your-front-end-domain.example
+```
+
+مثال Next.js يعمل بخادم Node عنده متغيرات عامة للواجهة:
+
+```env
+NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:3000
+```
+
+```js
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
+```
+
+عند النشر على دومينين منفصلين، أضف دومين الواجهة بالكامل إلى `CORS_ORIGIN`
+دون مسار ونهايات `/`. متغيرات `VITE_*` أو `NEXT_PUBLIC_*` تُعرض في الكود؛
+لا تضع فيها كلمة مرور MongoDB أو أي سر.
+
+### إعداد تطبيق Android
+
+لا يرسل Android Native عادةً هيدر `Origin` ولا تتأثر طلباته بـ إعدادات `CORS`،
+لذلك لا يلزم إضافة عنوان التطبيق إلى `CORS_ORIGIN`.
+
+في Android Emulator استخدم عنوان المضيف الخاص بالكمبيوتر:
+
+```text
+http://10.0.2.2:3000
+```
+
+على جهاز Android حقيقي استخدم عنوان IP المحلي للكمبيوتر، مثال:
+
+```text
+http://192.168.1.10:3000
+```
+
+اعرف عنوان الكمبيوتر من PowerShell:
+
+```powershell
+ipconfig
+```
+
+اجعل عنوان الجهاز والكمبيوتر في نفس شبكة Wi-Fi، وافتح منفذ `3000`
+في جدار حماية Windows. وللتشغيل المحلي احتفظ بـ:
+
+```text
+HOST=127.0.0.1
+PORT=3000
+```
+
+قد لا يستطيع جهاز حقيقي الاتصال بـ `127.0.0.1`؛ اجعل الخادم يستمع على الشبكة:
+
+```text
+HOST=0.0.0.0
+PORT=3000
+```
+
+حصر HTTP يسمح للتطبيق بالتواصل مع عنوان IP المحلي في ملف Manifest:
+
+```xml
+<application
+    android:usesCleartextTraffic="true"
+    ...>
+```
+
+يفضل لاحقاً استخدام HTTPS، خصوصاً عند إرسال الرقم السري، وعدم اعتماد HTTP
+الواضح في بيئة إنتاج أو عبر الإنترنت.
+
+مثال Retrofit/Kotlin:
+
+```kotlin
+object ApiConfig {
+    const val BASE_URL = "http://10.0.2.2:3000/"
+}
+
+object RetrofitClient {
+    val api: ApiService = Retrofit.Builder()
+        .baseUrl(ApiConfig.BASE_URL)
+        .addConverterFactory(GsonConverterFactory.create())
+        .build()
+        .create(ApiService::class.java)
+}
+
+interface ApiService {
+    @GET("api/cards")
+    suspend fun getCards(): List<CardDto>
+
+    @POST("api/cards/{id}/dispense")
+    suspend fun dispense(
+        @Path("id") cardId: Int,
+        @Body request: DispenseRequest
+    ): DispenseResponse
+}
+```
 
 ## النشر على Vercel
 
@@ -72,6 +216,11 @@ backend/
 | POST    | `/cards/:id/restore`        | استعادة بطاقة مؤرشفة                               |
 | PUT     | `/cards/:id`                | تعديل بطاقة                                        |
 | DELETE  | `/cards/:id`                | أرشفة البطاقة مع الاحتفاظ بسجلها                    |
+| POST    | `/cards/:id/wallet/topup`   | شحن رصيد محفظة العيش المقدم                       |
+| PATCH   | `/cards/:id/wallet`         | تشغيل/إيقاف الدفع المقدم أو ضبط الرصيد              |
+| POST    | `/cards/:id/dispense`       | صرف الأرغفة وتحديث السجل اليومي والشهري والمحفظة   |
+| GET     | `/cards/:id/ledger?month=YYYY-MM` | جلب تفصيل الأيام ورصيد الشهر                   |
+| GET     | `/cards/:id/dispense-history?month=YYYY-MM` | جلب سجل صرف البطاقة للشهر                  |
 | GET     | `/disbursements`            | جلب سجل الصرف والإيصالات، الأحدث أولاً             |
 | POST    | `/disbursements`            | إنشاء سجل واحد أو إرسال مصفوفة سجلات للصرف الجماعي |
 | POST    | `/disbursements/batch`      | مسار صريح لإنشاء مجموعة سجلات صرف                  |
@@ -103,6 +252,10 @@ backend/
 عبر `POST /cards/:id/restore`. البطاقات المؤرشفة لا تظهر في القائمة العادية ولا
 تقبل عمليات صرف جديدة. لمطابقة البيانات أرسل أرقام البطاقات الموجودة؛ يبدأ
 الخادم مهلة افتراضية قدرها 30 يوماً للبطاقات الغائبة، ويمكن تغييرها عبر `graceDays`.
+
+إعادة تسجيل بطاقة مؤرشفة عبر `POST /api/cards` تستعيد السجل نفسه بدل إنشاء رقم
+جديد، بشرط تطابق الاسم أو الرقم القومي أو الرقم الذكي. تبقى المحفظة والسجلات
+والإيصالات التاريخية محفوظة.
 بعد انتهاء المهلة تُؤرشف البطاقة تلقائياً عند إجراء مطابقة لاحقة. مثال:
 
 ```json
@@ -172,6 +325,64 @@ backend/
 ### تعديل بطاقة — `PUT /api/cards/:id`
 
 استبدل `:id` برقم البطاقة، وأرسل بيانات البطاقة في JSON كما في مثال الإضافة. يعيد البطاقة المعدلة وحالة `200 OK`.
+
+### تعديل بيانات البطاقة الجديدة
+
+يرسل التحديث الحقول الاختيارية التالية مع الاسم كلياً أو جزئياً:
+
+```json
+{
+  "name": "الاسم الجديد",
+  "nationalId": "29801012345678",
+  "smartCardNumber": "123456789",
+  "pinCode": "1234",
+  "membersCount": 4
+}
+```
+
+يُحفظ `pinCode` مشفراً ولا تُرجعه واجهات القراءة كقيمة واضحة.
+
+### شحن محفظة العيش المقدم
+
+```http
+POST /api/cards/1/wallet/topup
+Content-Type: application/json
+```
+
+```json
+{
+  "amount": 60,
+  "isPrepaid": true,
+  "note": "شحن شهري"
+}
+```
+
+يشحن الرصيد ولا يصرف أرغفة. تكلفة الرغيف ثابتة عند `0.20` جنيه.
+
+### صرف العيش
+
+```http
+POST /api/cards/1/dispense
+Content-Type: application/json
+```
+
+```json
+{
+  "quantity": 25,
+  "dateTime": "2026-12-01T10:30:00.000Z"
+}
+```
+
+الاستجابة تتضمن أيضاً `alreadyDispensedToday` للتحقق من وجود صرف سابق في
+نفس اليوم، و`previousDispensesToday` لسجلات الصرف السابقة، و`todayTotalWithdrawn`
+و`dailyLedger` وملخص الشهر. الصرف مسموح أكثر من مرة في اليوم ولا يُمنع تلقائياً.
+
+### تفصيل الشهر وتاريخ صرف البطاقة
+
+```http
+GET /api/cards/1/ledger?month=2026-12
+GET /api/cards/1/dispense-history?month=2026-12
+```
 
 ### حذف بطاقة — `DELETE /api/cards/:id`
 

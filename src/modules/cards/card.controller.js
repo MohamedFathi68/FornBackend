@@ -1,5 +1,6 @@
 import * as cardService from "./card.service.js";
 import AppError from "../../utils/app-error.js";
+import * as disbursementService from "../disbursements/disbursement.service.js";
 
 function parseCardId(value) {
   const id = Number(value);
@@ -39,4 +40,44 @@ export async function restoreCard(req, res) {
 
 export async function reconcileCards(req, res) {
   return res.json(await cardService.reconcileCards(req.body));
+}
+
+export async function topUpCard(req, res) {
+  return res.json(
+    await cardService.topUpCard(parseCardId(req.params.id), req.body)
+  );
+}
+
+export async function manageCardWallet(req, res) {
+  return res.json(
+    await cardService.manageCardWallet(parseCardId(req.params.id), req.body)
+  );
+}
+
+export async function dispenseCard(req, res) {
+  const cardId = parseCardId(req.params.id);
+  const created = await disbursementService.createDisbursements({
+    ...req.body,
+    cardId,
+    kind: "dispense",
+  });
+  return res.status(201).json(created);
+}
+
+export async function getCardMonthlyLedger(req, res) {
+  return res.json(
+    await cardService.getCardMonthlyLedger(
+      parseCardId(req.params.id),
+      req.query.month
+    )
+  );
+}
+
+export async function getCardDisbursementHistory(req, res) {
+  return res.json(
+    await disbursementService.listCardDisbursements(
+      parseCardId(req.params.id),
+      req.query.month
+    )
+  );
 }
